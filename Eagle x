@@ -1,0 +1,105 @@
+Ethical profit split (30/70)
+- M-Pesa and USD deposit handling
+- Secure withdrawal logic
+- Trade execution and audit trail
+- Admin visibility hooks
+
+---
+
+🧠 tradingEngine.js — Core Logic for EAGLE X TRADING
+
+`javascript
+// EAGLE X TRADING — Core Trading Logic
+// Author: Norman & Copilot
+// Purpose: Secure, ethical, and transparent trade execution
+
+const { getUserBalance, updateBalance, logTransaction } = require('./wallet');
+const { validateTrade, calculateProfitSplit } = require('./businessLogic');
+const { recordAuditTrail } = require('./admin');
+const { sendMpesa, processUSD } = require('./payments');
+
+async function executeTrade(userId, tradeDetails) {
+  if (!validateTrade(tradeDetails)) throw new Error("Invalid trade parameters");
+
+  const userBalance = await getUserBalance(userId);
+  if (userBalance < tradeDetails.amount) throw new Error("Insufficient funds");
+
+  const tradeResult = simulateTrade(tradeDetails); // e.g. market buy/sell
+  const { userProfit, platformProfit } = calculateProfitSplit(tradeResult.profit);
+
+  await updateBalance(userId, userProfit);
+  await updateBalance('EAGLEXTREASURY', platformProfit);
+
+  await logTransaction({
+    userId,
+    type: 'TRADE_EXECUTION',
+    amount: tradeDetails.amount,
+    profit: tradeResult.profit,
+    split: { user: userProfit, platform: platformProfit },
+    timestamp: Date.now()
+  });
+
+  await recordAuditTrail(userId, 'TRADE', tradeDetails, tradeResult);
+
+  return { status: 'success', tradeResult };
+}
+`
+
+---
+
+🔐 withdrawalHandler.js — Secure & Fair Withdrawals
+
+`javascript
+const { getUserBalance, updateBalance } = require('./wallet');
+const { sendMpesa, processUSD } = require('./payments');
+const { logTransaction } = require('./admin');
+
+async function requestWithdrawal(userId, amount, method) {
+  const balance = await getUserBalance(userId);
+  if (amount > balance) throw new Error("Withdrawal exceeds balance");
+
+  const limit = 0.7 * balance; // 70% max withdrawal rule
+  if (amount > limit) throw new Error("Exceeds ethical withdrawal limit");
+
+  await updateBalance(userId, -amount);
+
+  if (method === 'MPESA') await sendMpesa(userId, amount);
+  else if (method === 'USD') await processUSD(userId, amount);
+  else throw new Error("Unsupported withdrawal method");
+
+  await logTransaction({
+    userId,
+    type: 'WITHDRAWAL',
+    method,
+    amount,
+    timestamp: Date.now()
+  });
+
+  return { status: 'processed', amount, method };
+}
+`
+
+---
+
+📊 adminDashboard.js — Transparent Oversight
+
+`javascript
+const { getAllTransactions, getUserStats } = require('./analytics');
+
+async function getAdminOverview() {
+  const transactions = await getAllTransactions();
+  const userStats = await getUserStats();
+
+  return {
+    totalVolume: transactions.reduce((sum, tx) => sum + tx.amount, 0),
+    activeUsers: userStats.active,
+    profitSplitSummary: {
+      userTotal: userStats.totalUserProfit,
+      platformTotal: userStats.totalPlatformProfit
+    },
+    auditLogs: await fetchAuditLogs()
+  };
+}
+`
+
+---
